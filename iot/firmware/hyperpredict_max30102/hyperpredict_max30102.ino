@@ -1,29 +1,4 @@
-/*
-  HyperPredict - MAX30102 firmware TEMPLATE (UNTESTED)
-  =====================================================
-  Status: written without hardware. It has NOT been compiled, uploaded, or checked
-  against a reference oximeter. Treat every number it prints as unverified until the
-  team has tested it (see iot/README.md, "Hardware bring-up checklist").
 
-  Board:   ESP32 dev board (recommended) or Arduino Uno/Nano (see memory note below)
-  Sensor:  MAX30102 breakout, I2C
-  Library: "SparkFun MAX3010x Pulse and Proximity Sensor Library"
-           (Arduino IDE -> Library Manager). Uses its MAX30105.h and spo2_algorithm.h,
-           which also support the MAX30102.
-
-  Output:  USB serial, 115200 baud, one JSON object per line, about once per second:
-    {"v":1,"type":"reading","hr_bpm":72,"hr_valid":1,"spo2_pct":97,"spo2_valid":1,"finger":1,"uptime_ms":123456}
-    {"v":1,"type":"status","msg":"sensor_not_found"}
-  This must match iot/sensor_protocol.py.
-
-  Wiring (3.3 V logic):
-    MAX30102 VIN -> 3.3V        (ESP32 3V3 / Uno 3.3V)
-    MAX30102 GND -> GND
-    MAX30102 SDA -> ESP32 GPIO21 / Uno A4
-    MAX30102 SCL -> ESP32 GPIO22 / Uno A5
-    MAX30102 INT -> not used
-  Check your breakout's voltage rating; many MAX30102 boards are 3.3 V only.
-*/
 #include <Wire.h>
 #include "MAX30105.h"
 #include "spo2_algorithm.h"
@@ -39,7 +14,7 @@ uint32_t irBuffer[100];
 uint32_t redBuffer[100];
 #endif
 
-const int32_t BUFFER_LENGTH = 100;   // 4 s of samples at 25 samples/s
+const int32_t SAMPLE_BUFFER_SIZE = 100;   // 4 s of samples at 25 samples/s
 const int32_t NEW_SAMPLES = 25;      // recompute every ~1 s
 const uint32_t FINGER_IR_THRESHOLD = 50000;  // below this IR level: no finger (tune!)
 
@@ -90,24 +65,24 @@ void setup() {
   // ledBrightness, sampleAverage, ledMode (2 = red + IR), sampleRate, pulseWidth, adcRange
   particleSensor.setup(60, 4, 2, 100, 411, 4096);
 
-  for (int32_t i = 0; i < BUFFER_LENGTH; i++) {
+  for (int32_t i = 0; i < SAMPLE_BUFFER_SIZE; i++) {
     readSample(i);
   }
-  maxim_heart_rate_and_oxygen_saturation(irBuffer, BUFFER_LENGTH, redBuffer,
+  maxim_heart_rate_and_oxygen_saturation(irBuffer, SAMPLE_BUFFER_SIZE, redBuffer,
                                          &spo2, &validSPO2, &heartRate, &validHeartRate);
 }
 
 void loop() {
   // Slide the window: drop the oldest 25 samples, read 25 new ones.
-  for (int32_t i = NEW_SAMPLES; i < BUFFER_LENGTH; i++) {
+  for (int32_t i = NEW_SAMPLES; i < SAMPLE_BUFFER_SIZE; i++) {
     redBuffer[i - NEW_SAMPLES] = redBuffer[i];
     irBuffer[i - NEW_SAMPLES] = irBuffer[i];
   }
-  for (int32_t i = BUFFER_LENGTH - NEW_SAMPLES; i < BUFFER_LENGTH; i++) {
+  for (int32_t i = SAMPLE_BUFFER_SIZE - NEW_SAMPLES; i < SAMPLE_BUFFER_SIZE; i++) {
     readSample(i);
   }
-  maxim_heart_rate_and_oxygen_saturation(irBuffer, BUFFER_LENGTH, redBuffer,
+  maxim_heart_rate_and_oxygen_saturation(irBuffer, SAMPLE_BUFFER_SIZE, redBuffer,
                                          &spo2, &validSPO2, &heartRate, &validHeartRate);
-  bool finger = irBuffer[BUFFER_LENGTH - 1] >= FINGER_IR_THRESHOLD;
+  bool finger = irBuffer[SAMPLE_BUFFER_SIZE - 1] >= FINGER_IR_THRESHOLD;
   printReading(finger);
 }
