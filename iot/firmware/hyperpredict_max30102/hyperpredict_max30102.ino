@@ -1,88 +1,105 @@
-
 #include <Wire.h>
 #include "MAX30105.h"
 #include "spo2_algorithm.h"
 
-MAX30105 particleSensor;
+MAX30105 sensor;
 
-// The Uno has only 2 KB of RAM, so it needs 16-bit buffers (as in SparkFun's example).
-#if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega168__)
 uint16_t irBuffer[100];
 uint16_t redBuffer[100];
-#else
-uint32_t irBuffer[100];
-uint32_t redBuffer[100];
-#endif
-
-const int32_t SAMPLE_BUFFER_SIZE = 100;   // 4 s of samples at 25 samples/s
-const int32_t NEW_SAMPLES = 25;      // recompute every ~1 s
-const uint32_t FINGER_IR_THRESHOLD = 50000;  // below this IR level: no finger (tune!)
 
 int32_t spo2;
-int8_t validSPO2;
+int8_t spo2Valid;
 int32_t heartRate;
-int8_t validHeartRate;
+int8_t hrValid;
 
-void readSample(int32_t i) {
-  while (!particleSensor.available()) {
-    particleSensor.check();
-  }
-  redBuffer[i] = particleSensor.getRed();
-  irBuffer[i] = particleSensor.getIR();
-  particleSensor.nextSample();
-}
+const long threshold = 20000;
+bool finished = false;
 
-void printStatus(const char *msg) {
-  Serial.print("{\"v\":1,\"type\":\"status\",\"msg\":\"");
+void status(const __FlashStringHelper* msg) {
+  Serial.print(F("{\"v\":1,\"type\":\"status\",\"msg\":\""));
   Serial.print(msg);
-  Serial.println("\"}");
-}
-
-void printReading(bool finger) {
-  Serial.print("{\"v\":1,\"type\":\"reading\",\"hr_bpm\":");
-  Serial.print(heartRate);
-  Serial.print(",\"hr_valid\":");
-  Serial.print(validHeartRate ? 1 : 0);
-  Serial.print(",\"spo2_pct\":");
-  Serial.print(spo2);
-  Serial.print(",\"spo2_valid\":");
-  Serial.print(validSPO2 ? 1 : 0);
-  Serial.print(",\"finger\":");
-  Serial.print(finger ? 1 : 0);
-  Serial.print(",\"uptime_ms\":");
-  Serial.print(millis());
-  Serial.println("}");
+  Serial.println(F("\"}"));
 }
 
 void setup() {
   Serial.begin(115200);
-  if (!particleSensor.begin(Wire, I2C_SPEED_FAST)) {
-    while (true) {               // keep telling the app, never send fake readings
-      printStatus("sensor_not_found");
-      delay(2000);
-    }
-  }
-  // ledBrightness, sampleAverage, ledMode (2 = red + IR), sampleRate, pulseWidth, adcRange
-  particleSensor.setup(60, 4, 2, 100, 411, 4096);
 
-  for (int32_t i = 0; i < SAMPLE_BUFFER_SIZE; i++) {
-    readSample(i);
+  if (!sensor.begin(Wire, I2C_SPEED_STANDARD)) {
+    status(F("sensor_not_found"));
+    while (1);
   }
-  maxim_heart_rate_and_oxygen_saturation(irBuffer, SAMPLE_BUFFER_SIZE, redBuffer,
-                                         &spo2, &validSPO2, &heartRate, &validHeartRate);
+
+  sensor.setup(60, 4, 2, 100, 411, 4096);
+  status(F("place_finger"));
 }
 
 void loop() {
-  // Slide the window: drop the oldest 25 samples, read 25 new ones.
-  for (int32_t i = NEW_SAMPLES; i < SAMPLE_BUFFER_SIZE; i++) {
-    redBuffer[i - NEW_SAMPLES] = redBuffer[i];
-    irBuffer[i - NEW_SAMPLES] = irBuffer[i];
+  if (finished) {
+    if (sensor.getIR() < threshold) {
+      delay(500);
+      if (sensor.getIR() < threshold) {
+        finished = false;
+        status(F("place_finger"));
+      }
+    }
+    return;
   }
-  for (int32_t i = SAMPLE_BUFFER_SIZE - NEW_SAMPLES; i < SAMPLE_BUFFER_SIZE; i++) {
-    readSample(i);
+
+  if (sensor.getIR() < threshold) {
+    delay(100);
+    return;
   }
-  maxim_heart_rate_and_oxygen_saturation(irBuffer, SAMPLE_BUFFER_SIZE, redBuffer,
-                                         &spo2, &validSPO2, &heartRate, &validHeartRate);
-  bool finger = irBuffer[SAMPLE_BUFFER_SIZE - 1] >= FINGER_IR_THRESHOLD;
-  printReading(finger);
+
+  status(F("measuring"));
+  delay(1000);
+  sensor.clearFIFO();
+
+  for (byte attempt = 0; attempt < 5; attempt++) {
+    for (byte i = 0; i < 100; i++) {
+      unsigned long start = millis();
+
+      while (!sensor.available()) {
+        sensor.check();
+        if (millis() - start > 2000) {
+          status(F("sensor_timeout"));
+          finished = true;
+          return;
+        }
+      }
+
+      uint32_t ir = sensor.getFIFOIR();
+      uint32_t red = sensor.getFIFORed();
+
+      irBuffer[i] = ir >> 2;
+      redBuffer[i] = red >> 2;
+
+      sensor.nextSample();
+    }
+
+    maxim_heart_rate_and_oxygen_saturation(
+      irBuffer, 100, redBuffer,
+      &spo2, &spo2Valid,
+      &heartRate, &hrValid
+    );
+
+    if (hrValid && spo2Valid &&
+        heartRate >= 30 && heartRate <= 220 &&
+        spo2 >= 70 && spo2 <= 100 &&
+        sensor.getIR() >= threshold) {
+
+      Serial.print(F("{\"v\":1,\"type\":\"reading\",\"hr_bpm\":"));
+      Serial.print(heartRate);
+      Serial.print(F(",\"hr_valid\":1,\"spo2_pct\":"));
+      Serial.print(spo2);
+      Serial.print(F(",\"spo2_valid\":1,\"finger\":1,\"uptime_ms\":"));
+      Serial.print(millis());
+      Serial.println(F("}"));
+
+      finished = true;
+      return;
+    }
+  }
+
+  status(F("retry_measurement"));
+  finished = true;
 }
