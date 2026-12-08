@@ -62,6 +62,10 @@ local_settings.py
 db.sqlite3
 db.sqlite3-journal
 
+# Flask stuff:
+instance/
+.webassets-cache
+
 # Scrapy stuff:
 .scrapy
 
@@ -212,6 +216,9 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
+# Streamlit
+.streamlit/secrets.toml
+
 
 # HyperPredict local data and generated artifacts
 data/raw/*
@@ -239,6 +246,13 @@ results/figures/*.png
 !results/figures/threshold_tradeoff.png
 machine_learning/models/archive/
 
+# React web app (web/): dependencies and build output
+web/node_modules/
+web/dist/
+
+# The Python template's "lib/" rule above is for packaging folders; keep the web app's source.
+!web/src/lib/
+
 # Secrets and local environment files (never commit)
 .env.*
 !.env.example
@@ -247,6 +261,11 @@ machine_learning/models/archive/
 *.p12
 secrets.json
 credentials.json
+
+# Node / Vite
+node_modules/
+.vite/
+npm-debug.log*
 
 # Temporary and OS files
 *.tmp

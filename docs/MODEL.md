@@ -37,9 +37,9 @@ Older models and reports are archived:
 - SEQN: an identifier.
 - SpO₂: NHANES 2021–2023 does not measure it, so it is not in the data.
 
-`machine_learning/features.py` checks this list every time the data is loaded.
+`machine_learning/features.py` checks this list every time the data is loaded. The app also refuses to run if the saved model's feature list differs from the code's.
 
-**BMI and pulse are optional at prediction time.** A blank is filled with the training-data median by the fitted imputer.
+**BMI stays in the model.** The MAX30102 does not measure it, so users type it in. It is optional in the app; a blank is filled with the training-data median.
 
 ## Method
 
@@ -55,7 +55,7 @@ Older models and reports are archived:
 
 ## Why the income ratio was removed (version 2)
 
-Users should not be asked for their family income, and the feature added almost nothing. `python -m machine_learning.check_income_ablation` compared every model with and without it, on the training data only, and saved `results/reports/income_ablation.csv`. Every difference in CV ROC-AUC was at most 0.0014, about ten times smaller than the fold-to-fold variation. That evidence was produced on the version 2 feature set.
+The app should not ask users for their family income, and the feature added almost nothing. `python -m machine_learning.check_income_ablation` compared every model with and without it, on the training data only, and saved `results/reports/income_ablation.csv`. Every difference in CV ROC-AUC was at most 0.0014, about ten times smaller than the fold-to-fold variation. That evidence was produced on the version 2 feature set.
 
 ## Models trained and results (version 3)
 
@@ -121,7 +121,7 @@ Permutation importance on the test set (drop in ROC-AUC when a feature is shuffl
 | Path | Contents | In Git? |
 |---|---|---|
 | `machine_learning/models/hypertension_model.joblib` | The selected pipeline (preprocessing + Logistic Regression), fitted on the 4,864 training rows. It stores fitted parameters only, not data. | No (gitignored: regenerate with the training command) |
-| `machine_learning/models/feature_schema.json` | Schema version 3: feature names and order, categories, allowed input ranges, dropped features, "SpO2 is not a model input", threshold, test metrics, and library versions | No (gitignored) |
+| `machine_learning/models/feature_schema.json` | Schema version 3: feature names and order, categories, input ranges for the app, dropped features, "SpO2 is not a model input", threshold, test metrics, and library versions | No (gitignored) |
 | `machine_learning/models/archive/` | Version 1 and version 2 models and schemas | No (gitignored) |
 | `results/reports/model_comparison.csv`, `model_evaluation.json` / `.md` | Version 3 reports | Yes |
 | `results/reports/income_ablation.csv` | Version 2 evidence for removing the income ratio | Yes |
@@ -131,15 +131,20 @@ The model was trained with Python 3.10.11, scikit-learn 1.7.2, pandas 2.3.3, num
 
 **Caution:** joblib files can run code when they are loaded. Only load model files you generated yourself.
 
-## Prediction
+## Application
 
-`machine_learning/inference.py` loads the saved pipeline (`load_artifacts`), validates inputs (`build_input_row`) and returns the model's probability and label (`predict`).
+`streamlit run app/app.py` loads the saved pipeline through `machine_learning/inference.py`.
 
 **Inputs**
 - Only the 5 trained features are passed to the model, in the trained order.
 - Age, sex and race/ethnicity are required.
 - BMI and pulse are optional and range-checked.
 - Any extra input, such as an SpO₂ value or a removed feature, is rejected rather than passed to the model.
+
+**Sensor panel**
+- The app also shows a live sensor panel (heart rate, SpO₂, connection status, time of the latest measurement) for a future Arduino/ESP32 + MAX30102.
+- These readings are **display only**: SpO₂ was not in the training data, and the sensor heart rate has not been validated against the cuff pulse the model learned from.
+- Without hardware, the panel shows "Disconnected" and "—". See [iot/README.md](../iot/README.md).
 
 ## Reproduce
 
@@ -150,13 +155,14 @@ pip install -r requirements.txt
 python data_analysis/run_pipeline.py      # build and validate the dataset (30 checks)
 python -m machine_learning.train          # tune, compare, select, save model + reports + figures
 python -m machine_learning.evaluate       # reload saved model, re-check metrics and inputs
-python -m pytest                          # inference and input-validation tests
+python -m pytest                          # unit + app tests (no hardware needed)
+streamlit run app/app.py                  # educational demo
 ```
 
 ## Limitations and remaining work
 
-1. **No SpO₂ in the training data**, so the model cannot use an oxygen-saturation reading.
-2. **Pulse is a cuff pulse.** Training pulse came from a BP cuff after 5 minutes of seated rest. Pulse measured another way is not validated as a replacement.
+1. **No SpO₂ in the training data**, so the model cannot use the MAX30102 SpO₂ reading.
+2. **Pulse was measured differently.** Training pulse came from a BP cuff after 5 minutes of seated rest. A fingertip sensor reading is not yet validated as a replacement (see the compatibility plan in iot/README.md).
 3. **The label comes from one exam visit plus self-reported medication.** It is not a clinical diagnosis, and the model does not predict future disease.
 4. **Survey weights are not used**, so the model reflects the NHANES sample (53% hypertension), not the U.S. population (47.7%). The scores are not calibrated personal risks.
 5. **Evaluation is a single split.** There is no external validation on another population.

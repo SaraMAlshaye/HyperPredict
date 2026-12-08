@@ -1,4 +1,4 @@
-"""Shared feature definitions and preprocessing for training, evaluation and prediction.
+"""Shared feature definitions and preprocessing for training, evaluation and the app.
 
 The preprocessor below is UNFITTED. Put it inside a sklearn Pipeline with the model
 and call fit() on the training split only, so imputation medians/modes and scaling
@@ -33,7 +33,7 @@ TEST_SIZE = 0.2
 CV_FOLDS = 5
 TARGET_LABELS = {0: "No hypertension", 1: "Hypertension"}
 
-# Input metadata for prediction: label, unit, allowed range, and whether it may be left blank.
+# Input metadata for the app: label, unit, allowed range, and whether it may be left blank.
 # Ranges are the same plausibility rules used to clean the training data.
 NUMERIC_INPUTS = {
     "Age_Years": {"label": "Age", "unit": "years", "min": MIN_AGE, "max": 80,
@@ -45,7 +45,7 @@ NUMERIC_INPUTS = {
                   "max": PULSE_RANGE[1], "step": 1.0, "optional": True,
                   "help": "Training data used a seated, rested blood-pressure-cuff pulse."},
 }
-assert list(NUMERIC_INPUTS) == NUMERIC_FEATURES, "Prediction inputs must match the model features"
+assert list(NUMERIC_INPUTS) == NUMERIC_FEATURES, "App inputs must match the model features"
 
 
 def split_train_test(X: pd.DataFrame, y: pd.Series):
