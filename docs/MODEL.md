@@ -37,9 +37,9 @@ Older models and reports are archived:
 - SEQN: an identifier.
 - SpO₂: NHANES 2021–2023 does not measure it, so it is not in the data.
 
-`machine_learning/features.py` checks this list every time the data is loaded. The app also refuses to run if the saved model's feature list differs from the code's.
+`machine_learning/features.py` checks this list every time the data is loaded.
 
-**BMI stays in the model.** The MAX30102 does not measure it, so users type it in. It is optional in the app; a blank is filled with the training-data median.
+**BMI and pulse are optional at prediction time.** A blank is filled with the training-data median by the fitted imputer.
 
 ## Method
 
@@ -131,20 +131,15 @@ The model was trained with Python 3.10.11, scikit-learn 1.7.2, pandas 2.3.3, num
 
 **Caution:** joblib files can run code when they are loaded. Only load model files you generated yourself.
 
-## Application
+## Prediction
 
-`streamlit run app/app.py` loads the saved pipeline through `machine_learning/inference.py`.
+`machine_learning/inference.py` loads the saved pipeline (`load_artifacts`), validates inputs (`build_input_row`) and returns the model's probability and label (`predict`).
 
 **Inputs**
 - Only the 5 trained features are passed to the model, in the trained order.
 - Age, sex and race/ethnicity are required.
 - BMI and pulse are optional and range-checked.
 - Any extra input, such as an SpO₂ value or a removed feature, is rejected rather than passed to the model.
-
-**Sensor panel**
-- The app also shows a live sensor panel (heart rate, SpO₂, connection status, time of the latest measurement) for a future Arduino/ESP32 + MAX30102.
-- These readings are **display only**: SpO₂ was not in the training data, and the sensor heart rate has not been validated against the cuff pulse the model learned from.
-- Without hardware, the panel shows "Disconnected" and "—". See [iot/README.md](../iot/README.md).
 
 ## Reproduce
 
@@ -155,14 +150,13 @@ pip install -r requirements.txt
 python data_analysis/run_pipeline.py      # build and validate the dataset (30 checks)
 python -m machine_learning.train          # tune, compare, select, save model + reports + figures
 python -m machine_learning.evaluate       # reload saved model, re-check metrics and inputs
-python -m pytest                          # unit + app tests (no hardware needed)
-streamlit run app/app.py                  # educational demo
+python -m pytest                          # inference and input-validation tests
 ```
 
 ## Limitations and remaining work
 
-1. **No SpO₂ in the training data**, so the model cannot use the MAX30102 SpO₂ reading.
-2. **Pulse was measured differently.** Training pulse came from a BP cuff after 5 minutes of seated rest. A fingertip sensor reading is not yet validated as a replacement (see the compatibility plan in iot/README.md).
+1. **No SpO₂ in the training data**, so the model cannot use an oxygen-saturation reading.
+2. **Pulse is a cuff pulse.** Training pulse came from a BP cuff after 5 minutes of seated rest. Pulse measured another way (for example a fingertip sensor) is not validated as a replacement.
 3. **The label comes from one exam visit plus self-reported medication.** It is not a clinical diagnosis, and the model does not predict future disease.
 4. **Survey weights are not used**, so the model reflects the NHANES sample (53% hypertension), not the U.S. population (47.7%). The scores are not calibrated personal risks.
 5. **Evaluation is a single split.** There is no external validation on another population.

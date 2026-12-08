@@ -1,92 +1,58 @@
 # HyperPredict
-### Hypertension classification with machine learning, featuring Pulsie 💙
+### Hypertension classification with machine learning
 
 HyperPredict is a university machine-learning project. It estimates whether an adult's profile resembles people who had **hypertension** in the U.S. CDC National Health and Nutrition Examination Survey (**NHANES**, August 2021 – August 2023).
 
 It includes:
-- a reproducible data pipeline;
-- a trained, documented model;
-- a React web application with our mascot **Pulsie**;
-- a FastAPI backend;
-- groundwork for an Arduino/ESP32 + **MAX30102** pulse sensor.
+- a reproducible data pipeline (download, merge, cleaning, EDA, validation);
+- shared preprocessing and feature definitions;
+- training and comparison of three models, with held-out evaluation;
+- a validated prediction module for the trained model.
 
 > ⚠️ **Educational prototype only.** HyperPredict is not a medical device and does not diagnose hypertension or predict future disease. Its output is a machine-learning estimate. Only a blood-pressure measurement by a qualified professional can tell whether someone has hypertension.
 
 ---
 
 ## Contents
-- [Features](#features)
 - [Technologies](#technologies)
 - [Project structure](#project-structure)
 - [Installation and setup](#installation-and-setup)
-- [Running the backend and frontend](#running-the-backend-and-frontend)
+- [Making predictions](#making-predictions)
 - [Machine learning overview](#machine-learning-overview)
-- [Arduino and MAX30102 integration status](#arduino-and-max30102-integration-status)
 - [Testing](#testing)
 - [Documentation](#documentation)
 - [Team](#team)
-
-## Features
-
-**Web application** (`web/`, React + TypeScript)
-- **Welcome page** with Pulsie, explaining what the model is and is not.
-- **About you:** age, sex, race/ethnicity, height and weight, with validation. BMI is calculated automatically; only BMI is sent to the model.
-- **Resting pulse:** a sensor-based page with:
-  - a large BPM display and connection status (Waiting for sensor, Connected, Measuring, Reading received, Connection error);
-  - a heartbeat animation and progress indicator;
-  - measuring instructions.
-
-  Continue unlocks only after a valid sensor reading, and no BPM value is ever invented.
-- **Result:** the model's real label and probability, shown against its 50% decision threshold, with plain-language explanation, general guidance and a medical disclaimer.
-- **History:** past results stored in the browser (localStorage demo storage), with a score chart.
-- **Learn:** short facts about hypertension, risk factors, prevention and healthy habits.
-- **Layout:** desktop-first and responsive, with accessible forms, loading/error/empty states, and reduced-motion support.
-
-**Backend** (`api/`, FastAPI)
-- `GET /api/health`, `GET /api/schema`, `POST /api/predict`.
-- Uses the existing trained pipeline; no preprocessing is duplicated in JavaScript.
-- Accepts exactly the five model features and rejects anything else (SpO₂, height, weight, blood pressure).
-
-**Machine learning** (`data_analysis/`, `machine_learning/`)
-- One-command NHANES download, merge, cleaning, EDA and validation (30 checks).
-- Three models compared with cross-validation on training data, plus a held-out test evaluation and a transparent selection rule.
-
-**Earlier interface:** a Streamlit app (`app/`) is still included.
 
 ## Technologies
 
 | Area | Tools |
 |---|---|
-| Frontend | React 18, TypeScript, Vite, React Router, custom CSS, Vitest |
-| Backend | Python 3.10+, FastAPI, Uvicorn, Pydantic |
-| Machine learning | pandas, NumPy, scikit-learn, joblib, Matplotlib, seaborn |
+| Language | Python 3.10+ |
+| Machine learning | pandas, NumPy, scikit-learn, joblib |
+| Visualisation | Matplotlib, seaborn |
 | Data | CDC NHANES 2021–2023 public-use files (downloaded by script) |
-| Testing | pytest (backend, ML, sensor layer), Vitest (frontend logic) |
-| Hardware (planned) | Arduino/ESP32, MAX30102, USB serial (pyserial) |
-| Earlier prototype | Streamlit |
+| Testing | pytest |
 
 ## Project structure
 
 ```text
 HyperPredict/
-├── web/                      # React + TypeScript web app (Vite)
-│   └── src/
-│       ├── pages/            # Welcome, About you, Resting pulse, Result, History, Learn
-│       ├── components/       # Layout, buttons, fields, Pulsie, result & sensor displays
-│       ├── lib/              # API client, BMI, validation, history, sensor state
-│       ├── styles/           # Design system (global.css)
-│       └── assets/pulsie.png # Original Pulsie artwork
-├── api/                      # FastAPI backend serving the trained model
-├── machine_learning/         # Features, candidate models, training, evaluation, inference
-│   └── models/               # Trained model + schema (generated locally, not committed)
 ├── data_analysis/            # NHANES download, merge, cleaning, EDA, validation
+│   ├── nhanes_config.py      # Shared paths, columns and cleaning rules
+│   └── run_pipeline.py       # Runs every data step in order
 ├── data/                     # raw/ and processed/ data (generated locally, not committed)
+├── machine_learning/
+│   ├── features.py           # Feature lists, preprocessing, train/test split
+│   ├── models.py             # Candidate models and hyperparameter grids
+│   ├── train.py              # Tune, compare, select and save the model
+│   ├── evaluate.py           # Reload the saved model and re-check it
+│   ├── inference.py          # Load the model, validate inputs, predict
+│   ├── check_income_ablation.py
+│   └── models/               # Trained model + schema (generated locally, not committed)
 ├── results/
 │   ├── figures/              # EDA and model evaluation charts
 │   └── reports/              # Cleaning, EDA, validation and model reports
-├── iot/                      # Sensor protocol, serial layer, firmware template (untested)
-├── app/                      # Streamlit prototype (earlier interface)
-├── tests/                    # pytest suite (no hardware needed)
+├── tests/                    # pytest suite
 ├── docs/                     # DATASET.md, MODEL.md, PROJECT_PLAN.md
 ├── TASKS.md                  # Team task tracker
 └── requirements.txt
@@ -94,20 +60,19 @@ HyperPredict/
 
 ## Installation and setup
 
-**Requirements:** Python 3.10+, Node.js 18+ (for the web app), Git.
+**Requirements:** Python 3.10+, Git.
 
 ```bash
 git clone https://github.com/SaraMAlshaye/HyperPredict.git
 cd HyperPredict
 
-# Python environment
 python -m venv .venv
 # Windows PowerShell:  .venv\Scripts\Activate.ps1
 # macOS / Linux:       source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-**Build the data and the model.** Data and trained model files are not stored in Git. These two commands recreate them exactly from the official CDC files:
+**Build the data and the model.** Data and trained model files are not stored in Git. These commands recreate them exactly from the official CDC files:
 
 ```bash
 python data_analysis/run_pipeline.py   # downloads NHANES, merges, cleans, EDA, 30 validation checks
@@ -115,35 +80,28 @@ python -m machine_learning.train       # trains and compares models, saves the s
 python -m machine_learning.evaluate    # optional: re-checks the saved model
 ```
 
-**Web app dependencies:**
+## Making predictions
 
-```bash
-cd web
-npm install
+Run from the project root after training:
+
+```python
+from machine_learning.inference import build_input_row, load_artifacts, predict
+
+model, schema = load_artifacts()
+row, errors = build_input_row(
+    {"Age_Years": 55, "BMI": 31.2, "Pulse_BPM": 72,
+     "Sex": "Female", "Race_Ethnicity": "Non-Hispanic Black"},
+    schema,
+)
+if errors:
+    print(errors)
+else:
+    print(predict(model, schema, row))   # {"probability": ..., "label": ..., "label_text": ...}
 ```
 
-## Running the backend and frontend
-
-Open two terminals in the project root.
-
-**Terminal 1: backend (port 8000)**
-```bash
-python -m uvicorn api.main:app --reload --port 8000
-```
-
-**Terminal 2: frontend (port 5173)**
-```bash
-cd web
-npm run dev
-```
-
-Then open **http://localhost:5173**. The dev server forwards `/api` requests to the backend.
-
-**Single-server option:** run `npm run build` in `web/`, start only the backend, and open http://localhost:8000.
-
-**Streamlit prototype (optional):** `streamlit run app/app.py`
-
-More frontend details: [web/README.md](web/README.md).
+- `Age_Years`, `Sex` and `Race_Ethnicity` are required; `BMI` and `Pulse_BPM` may be `None` (filled with the training median).
+- Values are range-checked, and any input that is not one of the 5 model features is rejected.
+- Allowed categories and ranges are stored in `machine_learning/models/feature_schema.json`.
 
 ## Machine learning overview
 
@@ -173,33 +131,13 @@ More frontend details: [web/README.md](web/README.md).
 
 Full details: [docs/DATASET.md](docs/DATASET.md) and [docs/MODEL.md](docs/MODEL.md).
 
-## Arduino and MAX30102 integration status
-
-| Part | Status |
-|---|---|
-| Web app Resting Pulse page (sensor UI, status states, validation) | ✅ Built. Shows **"Waiting for sensor"**, because no device is connected yet |
-| Sensor state layer in the web app (`web/src/lib/sensor.ts`) | ✅ Built, with a single connection point for real hardware |
-| Python serial protocol and connection layer (`iot/`) | ✅ Built and unit-tested with a simulated port |
-| Firmware for ESP32/Arduino + MAX30102 (`iot/firmware/`) | ⚠️ Template only: not yet compiled or tested on hardware |
-| Physical wiring and real readings | ❌ Not done yet |
-
-**Current limitation:** because the Resting Pulse page waits for a real sensor reading, a full prediction cannot be completed in the web app until the hardware is connected. Readings are never simulated.
-
-**Important design rules:**
-- **SpO₂ is display-only** and is never sent to the model, because the model was not trained on it.
-- **Sensor heart rate needs validation first.** The model learned from blood-pressure-cuff pulse measured at rest, so the team must check that the MAX30102 heart rate agrees with it (see the compatibility study in [iot/README.md](iot/README.md)).
-
-Wiring tables and the bring-up checklist: [iot/README.md](iot/README.md).
-
 ## Testing
 
 ```bash
-python -m pytest            # backend API, inference, sensor layer, Streamlit app (75 tests)
-cd web
-npm run typecheck           # TypeScript
-npm test                    # frontend logic: BMI, validation, history, sensor state (25 tests)
-npm run build               # production build
+python -m pytest            # feature checks, input validation and inference
 ```
+
+Tests that need the trained model are skipped until `python -m machine_learning.train` has been run.
 
 ## Documentation
 
@@ -207,13 +145,10 @@ npm run build               # production build
 |---|---|
 | [docs/DATASET.md](docs/DATASET.md) | Data source, merge, cleaning rules, target definition, leakage, EDA |
 | [docs/MODEL.md](docs/MODEL.md) | Training method, results, selection, limitations, version history |
-| [web/README.md](web/README.md) | Web app architecture, API connection, sensor integration point |
-| [iot/README.md](iot/README.md) | Hardware status, wiring, message format, bring-up checklist |
 | [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) · [TASKS.md](TASKS.md) | Plan and team task tracker |
 
 ## Data and privacy
 - NHANES public-use data is downloaded by script and **not stored in this repository**.
-- Prediction history lives only in the user's browser.
 - No API keys, credentials or personal data are committed.
 
 ## Team

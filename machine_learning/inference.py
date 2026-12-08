@@ -1,8 +1,16 @@
-"""Load the saved model and make validated predictions (used by app/app.py).
+"""Load the saved model and make validated predictions.
 
-Keeping this logic outside Streamlit means it can be tested directly. Inputs are
-checked against the feature schema saved at training time, so the app always sends
-exactly the trained features, in the trained order, with the trained categories.
+Inputs are checked against the feature schema saved at training time, so the model
+always receives exactly the trained features, in the trained order, with the trained
+categories.
+
+Example (from the project root):
+    from machine_learning.inference import build_input_row, load_artifacts, predict
+    model, schema = load_artifacts()
+    row, errors = build_input_row({"Age_Years": 55, "BMI": 31.2, "Pulse_BPM": 72,
+                                   "Sex": "Female", "Race_Ethnicity": "Non-Hispanic Black"},
+                                  schema)
+    result = predict(model, schema, row)   # {"probability", "label", "label_text"}
 """
 import json
 import math
