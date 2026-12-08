@@ -55,7 +55,7 @@ Older models and reports are archived:
 
 ## Why the income ratio was removed (version 2)
 
-The app should not ask users for their family income, and the feature added almost nothing. `python -m machine_learning.check_income_ablation` compared every model with and without it, on the training data only, and saved `results/reports/income_ablation.csv`. Every difference in CV ROC-AUC was at most 0.0014, about ten times smaller than the fold-to-fold variation. That evidence was produced on the version 2 feature set.
+Users should not be asked for their family income, and the feature added almost nothing. `python -m machine_learning.check_income_ablation` compared every model with and without it, on the training data only, and saved `results/reports/income_ablation.csv`. Every difference in CV ROC-AUC was at most 0.0014, about ten times smaller than the fold-to-fold variation. That evidence was produced on the version 2 feature set.
 
 ## Models trained and results (version 3)
 
@@ -121,7 +121,7 @@ Permutation importance on the test set (drop in ROC-AUC when a feature is shuffl
 | Path | Contents | In Git? |
 |---|---|---|
 | `machine_learning/models/hypertension_model.joblib` | The selected pipeline (preprocessing + Logistic Regression), fitted on the 4,864 training rows. It stores fitted parameters only, not data. | No (gitignored: regenerate with the training command) |
-| `machine_learning/models/feature_schema.json` | Schema version 3: feature names and order, categories, input ranges for the app, dropped features, "SpO2 is not a model input", threshold, test metrics, and library versions | No (gitignored) |
+| `machine_learning/models/feature_schema.json` | Schema version 3: feature names and order, categories, allowed input ranges, dropped features, "SpO2 is not a model input", threshold, test metrics, and library versions | No (gitignored) |
 | `machine_learning/models/archive/` | Version 1 and version 2 models and schemas | No (gitignored) |
 | `results/reports/model_comparison.csv`, `model_evaluation.json` / `.md` | Version 3 reports | Yes |
 | `results/reports/income_ablation.csv` | Version 2 evidence for removing the income ratio | Yes |
@@ -156,7 +156,7 @@ python -m pytest                          # inference and input-validation tests
 ## Limitations and remaining work
 
 1. **No SpO₂ in the training data**, so the model cannot use an oxygen-saturation reading.
-2. **Pulse is a cuff pulse.** Training pulse came from a BP cuff after 5 minutes of seated rest. Pulse measured another way (for example a fingertip sensor) is not validated as a replacement.
+2. **Pulse is a cuff pulse.** Training pulse came from a BP cuff after 5 minutes of seated rest. Pulse measured another way is not validated as a replacement.
 3. **The label comes from one exam visit plus self-reported medication.** It is not a clinical diagnosis, and the model does not predict future disease.
 4. **Survey weights are not used**, so the model reflects the NHANES sample (53% hypertension), not the U.S. population (47.7%). The scores are not calibrated personal risks.
 5. **Evaluation is a single split.** There is no external validation on another population.

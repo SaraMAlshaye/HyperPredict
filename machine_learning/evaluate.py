@@ -75,7 +75,7 @@ def main() -> None:
     print("\n" + classification_report(y_test, pred,
                                        target_names=[TARGET_LABELS[0], TARGET_LABELS[1]]))
 
-    # Edge cases the app can send: optional fields left blank, extreme but valid values.
+    # Edge cases a prediction request can contain: optional fields left blank, extreme but valid values.
     base = X_test.iloc[[0]].copy()
     blank = base.copy()
     optional = [c for c, spec in schema["numeric_inputs"].items() if spec["optional"]]

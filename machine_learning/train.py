@@ -331,7 +331,7 @@ def main() -> None:
         "decision_threshold": DECISION_THRESHOLD,
         "excluded_leakage_columns": sorted(LEAKAGE_COLUMNS),
         "dropped_features": DROPPED_FEATURES,
-        "not_model_inputs": {"SpO2": "Not measured in NHANES 2021-2023; display only."},
+        "not_model_inputs": {"SpO2": "Not measured in NHANES 2021-2023."},
         "test_metrics": {k: round(sel_test[k], 4) for k in
                          ["accuracy", "precision", "recall", "specificity", "f1", "roc_auc"]},
         "train_rows": len(X_train), "test_rows": len(X_test),

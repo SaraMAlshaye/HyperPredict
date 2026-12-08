@@ -28,7 +28,7 @@ Download URLs follow the pattern `https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2
 
 No NHANES 2021–2023 examination file contains oxygen saturation. The cycle's examination files are BMX_L, BPXO_L, LUX_L and BAX_L, and none has an SpO₂ or pulse-oximetry variable. **SpO₂ is therefore not a model input.** No SpO₂ values were created or imputed.
 
-Pulse **is** available, but it comes from the blood-pressure cuff, not a fingertip optical sensor.
+Pulse **is** available; it was measured by the blood-pressure cuff.
 
 ## 2. Merge strategy
 
@@ -134,7 +134,7 @@ Rows are **not** dropped for missing features. Missing values are imputed inside
 
 Waist circumference was a feature in model versions 1–2. It was removed in version 3 at the project team's request, and `BMXWAIST` is no longer loaded from BMX_L.
 
-`Poverty_Income_Ratio` (INDFMPIR) was a feature in model version 1. It was **removed** because the app should not ask for family income and removing it changed cross-validated ROC-AUC by at most 0.0014 (see [MODEL.md](MODEL.md)). It is still kept in `hypertension_analysis.csv` for auditing; its missing count was 787 (12.9%).
+`Poverty_Income_Ratio` (INDFMPIR) was a feature in model version 1. It was **removed** because users should not be asked for family income and removing it changed cross-validated ROC-AUC by at most 0.0014 (see [MODEL.md](MODEL.md)). It is still kept in `hypertension_analysis.csv` for auditing; its missing count was 787 (12.9%).
 
 **Excluded from the predictors, with reasons:**
 
@@ -181,7 +181,7 @@ Figures are in `results/figures/`; numbers are in `results/reports/eda_summary.m
 ## 7. Limitations and unresolved decisions
 
 1. **No SpO₂.** A model trained on this dataset cannot use an SpO₂ reading. A model claiming to use SpO₂ would need a different, verified training dataset.
-2. **Pulse is a cuff pulse.** It was measured by the BP device after 5 minutes of rest; pulse measured another way (for example a fingertip optical sensor) may differ. Pulse is also a weak predictor and is partly affected by medication.
+2. **Pulse is a cuff pulse.** It was measured by the BP device after 5 minutes of rest; pulse measured another way may differ. Pulse is also a weak predictor and is partly affected by medication.
 3. **The target is a one-visit measurement plus self-report.** A clinical diagnosis needs repeated measurements on separate days, and medication use is self-reported.
 4. **Survey weights are not used in modeling.** The model learns from the sample, which over-represents some groups. Weighted prevalence (47.7%) differs from sample prevalence (53.3%).
 5. **Top-coding.** Age is top-coded at 80.

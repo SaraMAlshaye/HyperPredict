@@ -35,7 +35,7 @@ Each item moves to Done after another team member checks it.
 
 - **@SaraMAlshaye — Data audit & documentation:** source documentation, data inventory, data-quality report, and README.
 - **@mashaelalmojally — Dataset validation & preparation:** variable availability, merge plan, missing-data checks, and reproducible preprocessing.
-- **@saaraaldayel — Exploratory analysis & prototype readiness:** initial EDA outputs, charts, and documenting what the future app needs from a trained model.
+- **@saaraaldayel — Exploratory analysis & modeling readiness:** initial EDA outputs, charts, and documenting what the model needs from the prepared dataset.
 
 These workstreams are provisional and should be balanced after the first data inventory. All members should review the target definition and leakage risk together.
 
