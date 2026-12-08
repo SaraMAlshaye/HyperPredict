@@ -1,4 +1,4 @@
-# HyperPredict
+﻿# HyperPredict
 ### Hypertension classification with machine learning, featuring Pulsie 💙
 
 HyperPredict is a university machine-learning project. It estimates whether an adult's profile resembles people who had **hypertension** in the U.S. CDC National Health and Nutrition Examination Survey (**NHANES**, August 2021 – August 2023).
@@ -6,7 +6,7 @@ HyperPredict is a university machine-learning project. It estimates whether an a
 It includes:
 - a reproducible data pipeline;
 - a trained, documented model;
-- a React web application with our mascot **Pulsie**;
+- a Flask web application;
 - a FastAPI backend;
 - groundwork for an Arduino/ESP32 + **MAX30102** pulse sensor.
 
@@ -19,7 +19,7 @@ It includes:
 - [Technologies](#technologies)
 - [Project structure](#project-structure)
 - [Installation and setup](#installation-and-setup)
-- [Running the backend and frontend](#running-the-backend-and-frontend)
+- [Running Flask](#running-the-backend-and-frontend)
 - [Machine learning overview](#machine-learning-overview)
 - [Arduino and MAX30102 integration status](#arduino-and-max30102-integration-status)
 - [Testing](#testing)
@@ -28,19 +28,7 @@ It includes:
 
 ## Features
 
-**Web application** (`web/`, React + TypeScript)
-- **Welcome page** with Pulsie, explaining what the model is and is not.
-- **About you:** age, sex, race/ethnicity, height and weight, with validation. BMI is calculated automatically; only BMI is sent to the model.
-- **Resting pulse:** a sensor-based page with:
-  - a large BPM display and connection status (Waiting for sensor, Connected, Measuring, Reading received, Connection error);
-  - a heartbeat animation and progress indicator;
-  - measuring instructions.
-
-  Continue unlocks only after a valid sensor reading, and no BPM value is ever invented.
-- **Result:** the model's real label and probability, shown against its 50% decision threshold, with plain-language explanation, general guidance and a medical disclaimer.
-- **History:** past results stored in the browser (localStorage demo storage), with a score chart.
-- **Learn:** short facts about hypertension, risk factors, prevention and healthy habits.
-- **Layout:** desktop-first and responsive, with accessible forms, loading/error/empty states, and reduced-motion support.
+**Final Flask website** - Profile information, heart rate, SpO2 and machine learning assessment.
 
 **Backend** (`api/`, FastAPI)
 - `GET /api/health`, `GET /api/schema`, `POST /api/predict`.
@@ -57,25 +45,19 @@ It includes:
 
 | Area | Tools |
 |---|---|
-| Frontend | React 18, TypeScript, Vite, React Router, custom CSS, Vitest |
+| Frontend | HTML, CSS, JavaScript |
 | Backend | Python 3.10+, FastAPI, Uvicorn, Pydantic |
 | Machine learning | pandas, NumPy, scikit-learn, joblib, Matplotlib, seaborn |
 | Data | CDC NHANES 2021–2023 public-use files (downloaded by script) |
-| Testing | pytest (backend, ML, sensor layer), Vitest (frontend logic) |
-| Hardware (planned) | Arduino/ESP32, MAX30102, USB serial (pyserial) |
+| Testing | pytest (backend, ML, sensor layer) |
+| Hardware | Arduino/ESP32, MAX30102, USB serial (pyserial) |
 | Earlier prototype | Streamlit |
 
 ## Project structure
 
 ```text
 HyperPredict/
-├── web/                      # React + TypeScript web app (Vite)
-│   └── src/
-│       ├── pages/            # Welcome, About you, Resting pulse, Result, History, Learn
-│       ├── components/       # Layout, buttons, fields, Pulsie, result & sensor displays
-│       ├── lib/              # API client, BMI, validation, history, sensor state
-│       ├── styles/           # Design system (global.css)
-│       └── assets/pulsie.png # Original Pulsie artwork
+├── flask_web/ # Final Flask website
 ├── api/                      # FastAPI backend serving the trained model
 ├── machine_learning/         # Features, candidate models, training, evaluation, inference
 │   └── models/               # Trained model + schema (generated locally, not committed)
@@ -94,7 +76,7 @@ HyperPredict/
 
 ## Installation and setup
 
-**Requirements:** Python 3.10+, Node.js 18+ (for the web app), Git.
+**Requirements:** Python 3.10+, Git.
 
 ```bash
 git clone https://github.com/SaraMAlshaye/HyperPredict.git
@@ -115,35 +97,9 @@ python -m machine_learning.train       # trains and compares models, saves the s
 python -m machine_learning.evaluate    # optional: re-checks the saved model
 ```
 
-**Web app dependencies:**
+## Running Flask
 
-```bash
-cd web
-npm install
-```
-
-## Running the backend and frontend
-
-Open two terminals in the project root.
-
-**Terminal 1: backend (port 8000)**
-```bash
-python -m uvicorn api.main:app --reload --port 8000
-```
-
-**Terminal 2: frontend (port 5173)**
-```bash
-cd web
-npm run dev
-```
-
-Then open **http://localhost:5173**. The dev server forwards `/api` requests to the backend.
-
-**Single-server option:** run `npm run build` in `web/`, start only the backend, and open http://localhost:8000.
-
-**Streamlit prototype (optional):** `streamlit run app/app.py`
-
-More frontend details: [web/README.md](web/README.md).
+Run python flask_web/server.py and open http://127.0.0.1:5000.
 
 ## Machine learning overview
 
@@ -175,31 +131,11 @@ Full details: [docs/DATASET.md](docs/DATASET.md) and [docs/MODEL.md](docs/MODEL.
 
 ## Arduino and MAX30102 integration status
 
-| Part | Status |
-|---|---|
-| Web app Resting Pulse page (sensor UI, status states, validation) | ✅ Built. Shows **"Waiting for sensor"**, because no device is connected yet |
-| Sensor state layer in the web app (`web/src/lib/sensor.ts`) | ✅ Built, with a single connection point for real hardware |
-| Python serial protocol and connection layer (`iot/`) | ✅ Built and unit-tested with a simulated port |
-| Firmware for ESP32/Arduino + MAX30102 (`iot/firmware/`) | ⚠️ Template only: not yet compiled or tested on hardware |
-| Physical wiring and real readings | ❌ Not done yet |
-
-**Current limitation:** because the Resting Pulse page waits for a real sensor reading, a full prediction cannot be completed in the web app until the hardware is connected. Readings are never simulated.
-
-**Important design rules:**
-- **SpO₂ is display-only** and is never sent to the model, because the model was not trained on it.
-- **Sensor heart rate needs validation first.** The model learned from blood-pressure-cuff pulse measured at rest, so the team must check that the MAX30102 heart rate agrees with it (see the compatibility study in [iot/README.md](iot/README.md)).
-
-Wiring tables and the bring-up checklist: [iot/README.md](iot/README.md).
+Hardware functionally tested with Flask. Sensor readings are display-only. Clinical accuracy has not been validated.
 
 ## Testing
 
-```bash
-python -m pytest            # backend API, inference, sensor layer, Streamlit app (75 tests)
-cd web
-npm run typecheck           # TypeScript
-npm test                    # frontend logic: BMI, validation, history, sensor state (25 tests)
-npm run build               # production build
-```
+Run python -m pytest.
 
 ## Documentation
 
@@ -207,7 +143,6 @@ npm run build               # production build
 |---|---|
 | [docs/DATASET.md](docs/DATASET.md) | Data source, merge, cleaning rules, target definition, leakage, EDA |
 | [docs/MODEL.md](docs/MODEL.md) | Training method, results, selection, limitations, version history |
-| [web/README.md](web/README.md) | Web app architecture, API connection, sensor integration point |
 | [iot/README.md](iot/README.md) | Hardware status, wiring, message format, bring-up checklist |
 | [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) · [TASKS.md](TASKS.md) | Plan and team task tracker |
 
@@ -223,3 +158,4 @@ npm run build               # production build
 
 ## Disclaimer
 This software is an educational prototype. It has not been clinically validated, and no prediction should replace assessment by a qualified healthcare professional.
+
